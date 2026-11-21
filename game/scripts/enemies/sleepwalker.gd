@@ -67,6 +67,7 @@ var _follow_stop_distance := 0.0
 var _stagger_time_left := 0.0
 var _slide_time_left := 0.0
 var _slide_velocity := Vector2.ZERO
+var _walk_cycle := WalkCycle.new()
 var _down_time_left := 0.0
 var _brain_freeze_time_left := 0.0
 var _brain_freeze_speed_factor := 1.0
@@ -125,6 +126,7 @@ func _physics_process(delta: float) -> void:
 				_process_eating(delta)
 		velocity *= _speed_factor()
 	move_and_slide()
+	_update_walk_look(delta)
 
 
 func wake_up(restore := false) -> void:
@@ -333,6 +335,15 @@ func _tick_control_timers(delta: float) -> void:
 		if _brain_freeze_time_left <= 0.0:
 			_brain_freeze_speed_factor = 1.0
 	_update_control_look()
+
+
+func _update_walk_look(delta: float) -> void:
+	# The sleepy shuffle: a small bob and lurch from the real travel speed,
+	# so a walker blocked by a wall stands still. A slipped body lies flat.
+	var speed := 0.0 if _down_time_left > 0.0 else get_real_velocity().length()
+	_walk_cycle.step(delta, speed)
+	visual.position = Vector2(0.0, -_walk_cycle.bob())
+	visual.skew = _walk_cycle.sway()
 
 
 func _update_control_look() -> void:

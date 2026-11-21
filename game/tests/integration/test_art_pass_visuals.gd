@@ -163,3 +163,18 @@ func test_pitch_screen_follows_the_lit_color() -> void:
 	screen.color = SamOatman.SCREEN_DARK_COLOR
 	await get_tree().process_frame
 	assert_bool(art.is_lit()).is_false()
+
+
+func test_walk_cycle_fades_in_on_the_move_and_rests_when_stopped() -> void:
+	var cycle := WalkCycle.new()
+	var peak := 0.0
+	for _i: int in 60:
+		cycle.step(1.0 / 60.0, WalkCycle.FULL_SPEED)
+		peak = maxf(peak, cycle.bob())
+	assert_float(cycle.amount).is_equal(1.0)
+	assert_float(peak).is_greater(WalkCycle.BOB_PIXELS * 0.8)
+	for _i: int in 60:
+		cycle.step(1.0 / 60.0, 0.0)
+	assert_float(cycle.amount).is_equal(0.0)
+	assert_float(cycle.bob()).is_equal(0.0)
+	assert_float(absf(cycle.sway())).is_less_equal(WalkCycle.IDLE_SKEW)

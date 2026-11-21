@@ -68,6 +68,9 @@ var _last_move_direction := Vector2.RIGHT
 # The aim the fire press captured: the Minigun stream keeps it while the
 # action stays held, like the throw keeps its press aim.
 var _weapon_aim := Vector2.ZERO
+# A brisk, upright step: the barista is the one person awake. A dodge
+# stays a clean roll with no bob.
+var _walk_cycle := _make_walk_cycle()
 
 @onready var sleep_meter := SleepMeter.new(meter_balance)
 @onready var coffee_supply := CoffeeSupply.new(supply_balance)
@@ -128,6 +131,7 @@ func _physics_process(delta: float) -> void:
 			speed *= balance.drink_slow_walk_factor
 		velocity = input_direction * speed
 	move_and_slide()
+	_update_walk_look(delta)
 	sleep_meter.tick(delta)
 	if sleep_meter.is_asleep():
 		fall_asleep()
@@ -904,3 +908,18 @@ func _peek_weapon_payload() -> BrewedCup:
 	if payload == null:
 		return _standard_cup()
 	return payload
+
+
+static func _make_walk_cycle() -> WalkCycle:
+	var cycle := WalkCycle.new()
+	cycle.full_speed = 200.0
+	cycle.stride_pixels = 34.0
+	cycle.sway_skew = 0.03
+	return cycle
+
+
+func _update_walk_look(delta: float) -> void:
+	var speed := 0.0 if is_dodging() else get_real_velocity().length()
+	_walk_cycle.step(delta, speed)
+	visual.position = Vector2(0.0, -_walk_cycle.bob())
+	visual.skew = _walk_cycle.sway()
