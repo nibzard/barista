@@ -1,0 +1,13 @@
+# Context
+
+## Why this way
+The gait uses visual.position and visual.skew only. Rotation belongs to
+the slip and moonwalk lean, scale belongs to Squash and the moonwalker
+mystery, and modulate belongs to the telegraphs. Skew was free, so the
+sway cannot fight any of them.
+
+## Gotchas
+- Speed comes from get_real_velocity(), not velocity, so blocked
+  walkers do not march in place.
+- Tune the player gait in Player._make_walk_cycle; the sleepwalker gait
+  uses the WalkCycle constants.
