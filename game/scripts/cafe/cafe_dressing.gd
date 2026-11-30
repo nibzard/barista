@@ -17,16 +17,20 @@ const TABLE_SPOTS: Array[Vector2] = [Vector2(0.5, 0.46), Vector2(-0.4, 0.3)]
 const TABLE_RADIUS := 17.0
 const PLANT_SPOTS: Array[Vector2] = [Vector2(0.9, 0.84), Vector2(-0.92, -0.86), Vector2(0.9, -0.86)]
 const LAMP_SPOTS: Array[Vector2] = [Vector2(-0.2, -0.55), Vector2(0.24, -0.55), Vector2(0.5, 0.3)]
+const COFFEE_RING_PATH := "res://assets/art/textures/coffee_ring.png"
 
 # The open floor of the cafe, centered on this node. The city sets it from the
 # shell interior before the first draw.
 var interior_size := Vector2(480.0, 260.0)
 
 var _palette: ArtPalette
+var _ring_tex: Texture2D = null
 
 
 func _ready() -> void:
 	_palette = ArtPalette.world()
+	if ResourceLoader.exists(COFFEE_RING_PATH):
+		_ring_tex = load(COFFEE_RING_PATH) as Texture2D
 	queue_redraw()
 
 
@@ -108,6 +112,14 @@ func _draw_counter() -> void:
 		Color(_palette.rain.lightened(0.5), 0.8)
 	)
 	draw_rect(Rect2(jar - Vector2(6.0, 8.0), Vector2(12.0, 14.0)), _palette.espresso, false, 1.5)
+	if _ring_tex != null:
+		var ring_spot := Vector2(left.x + 76.0, top.get_center().y)
+		draw_texture_rect(
+			_ring_tex,
+			Rect2(ring_spot - Vector2(6.5, 6.5), Vector2(13.0, 13.0)),
+			false,
+			Color(1.0, 1.0, 1.0, 0.38)
+		)
 
 
 func _draw_machine(base: Vector2) -> void:
@@ -155,6 +167,13 @@ func _draw_table(center: Vector2) -> void:
 	draw_arc(center, TABLE_RADIUS, 0.0, TAU, 20, _palette.espresso, 2.0)
 	draw_circle(center + Vector2(-4.0, -3.0), 5.0, _palette.cream)
 	draw_arc(center + Vector2(-4.0, -3.0), 5.0, 0.0, TAU, 12, _palette.espresso, 1.5)
+	if _ring_tex != null:
+		draw_texture_rect(
+			_ring_tex,
+			Rect2(center + Vector2(2.0, -2.0), Vector2(11.0, 11.0)),
+			false,
+			Color(1.0, 1.0, 1.0, 0.35)
+		)
 
 
 func _draw_plant(center: Vector2) -> void:

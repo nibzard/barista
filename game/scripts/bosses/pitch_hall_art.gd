@@ -12,6 +12,7 @@ const SLIDE_RED := Color("#C8102E")
 const CLOTH := Color("#2B2B33")
 const CLOTH_LIGHT := Color("#4A4A57")
 const SLIDE_TITLE := "SYNERGY Q4"
+const HALFTONE_SHADER_PATH := "res://shaders/halftone_print.gdshader"
 
 var kind := Kind.SCREEN
 # The parent color that means the slides show. The screen polls it, so the
@@ -21,6 +22,7 @@ var lit_color := Color.WHITE
 var _body: Polygon2D = null
 var _lit := false
 var _synced := false
+var _screen_overlay: ColorRect = null
 
 
 static func attach(body: Polygon2D, art_kind: Kind, lit := Color.WHITE) -> PitchHallArt:
@@ -39,6 +41,7 @@ static func attach(body: Polygon2D, art_kind: Kind, lit := Color.WHITE) -> Pitch
 
 func _ready() -> void:
 	_body = get_parent() as Polygon2D
+	_build_screen_overlay()
 	_sync()
 
 
@@ -58,7 +61,31 @@ func _sync() -> void:
 		return
 	_synced = true
 	_lit = lit
+	if _screen_overlay != null:
+		_screen_overlay.visible = _lit
 	queue_redraw()
+
+
+func _build_screen_overlay() -> void:
+	if kind != Kind.SCREEN or _body == null or _body.polygon.is_empty():
+		return
+	if not ResourceLoader.exists(HALFTONE_SHADER_PATH):
+		return
+	var rect := _bounds(_body.polygon)
+	var overlay := ColorRect.new()
+	overlay.name = "ScreenHalftone"
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.position = rect.position
+	overlay.size = rect.size
+	var material := ShaderMaterial.new()
+	material.shader = load(HALFTONE_SHADER_PATH) as Shader
+	material.set_shader_parameter("halftone_strength", 0.22)
+	material.set_shader_parameter("gloss_strength", 0.14)
+	material.set_shader_parameter("scanline_strength", 0.12)
+	overlay.material = material
+	overlay.visible = _lit
+	add_child(overlay)
+	_screen_overlay = overlay
 
 
 func _draw() -> void:

@@ -22,6 +22,7 @@ const CUP_HANDLE_RADIUS := 4.0
 const NAME_TEXT := "DR. MORGEN"
 const NAME_TEXT_SIZE := 17
 const NAME_RECT := Rect2(-90.0, -58.0, 180.0, 20.0)
+const HALFTONE_SHADER_PATH := "res://shaders/halftone_print.gdshader"
 
 # How close the player stands to start a replay, in pixels.
 @export var notice_radius := 64.0
@@ -29,6 +30,7 @@ const NAME_RECT := Rect2(-90.0, -58.0, 180.0, 20.0)
 
 func _ready() -> void:
 	_compose_notice_area()
+	_build_screen_overlay()
 	queue_redraw()
 
 
@@ -55,6 +57,23 @@ func _compose_notice_area() -> void:
 	shape_node.shape = circle
 	notice.add_child(shape_node)
 	add_child(notice)
+
+
+func _build_screen_overlay() -> void:
+	if not ResourceLoader.exists(HALFTONE_SHADER_PATH):
+		return
+	var overlay := ColorRect.new()
+	overlay.name = "ScreenOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.position = SCREEN_RECT.position
+	overlay.size = SCREEN_RECT.size
+	var material := ShaderMaterial.new()
+	material.shader = load(HALFTONE_SHADER_PATH) as Shader
+	material.set_shader_parameter("halftone_strength", 0.14)
+	material.set_shader_parameter("gloss_strength", 0.18)
+	material.set_shader_parameter("scanline_strength", 0.22)
+	overlay.material = material
+	add_child(overlay)
 
 
 func _draw() -> void:

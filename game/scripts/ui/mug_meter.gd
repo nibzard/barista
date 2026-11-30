@@ -28,6 +28,9 @@ const BOIL_STEPS_PER_SECOND := 8.0
 var _palette: ArtPalette = null
 var _steam_time := 0.0
 var _boil_step := -1
+var _interior_style: StyleBoxFlat = null
+var _rim_style: StyleBoxFlat = null
+var _coffee_style: StyleBoxFlat = null
 
 
 func fill_fraction() -> float:
@@ -95,11 +98,12 @@ func _draw_coffee() -> void:
 	var level := coffee_rect()
 	if level.size.y < MIN_COFFEE_PIXELS:
 		return
-	var box := StyleBoxFlat.new()
-	box.bg_color = coffee_color()
-	box.corner_radius_bottom_left = BODY_CORNER
-	box.corner_radius_bottom_right = BODY_CORNER
-	draw_style_box(box, level)
+	if _coffee_style == null:
+		_coffee_style = StyleBoxFlat.new()
+		_coffee_style.corner_radius_bottom_left = BODY_CORNER
+		_coffee_style.corner_radius_bottom_right = BODY_CORNER
+	_coffee_style.bg_color = coffee_color()
+	draw_style_box(_coffee_style, level)
 
 
 func _draw_handle(body: Rect2) -> void:
@@ -133,20 +137,22 @@ func _interior_rect() -> Rect2:
 
 
 func _interior_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = INTERIOR_COLOR
-	box.set_corner_radius_all(BODY_CORNER)
-	return box
+	if _interior_style == null:
+		_interior_style = StyleBoxFlat.new()
+		_interior_style.bg_color = INTERIOR_COLOR
+		_interior_style.set_corner_radius_all(BODY_CORNER)
+	return _interior_style
 
 
 func _rim_box() -> StyleBoxFlat:
 	# A transparent box that draws only the chalk contour of the mug.
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	box.border_color = ChalkTheme.CHALK_COLOR
-	box.set_border_width_all(int(RIM_WIDTH))
-	box.set_corner_radius_all(BODY_CORNER)
-	return box
+	if _rim_style == null:
+		_rim_style = StyleBoxFlat.new()
+		_rim_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+		_rim_style.border_color = ChalkTheme.CHALK_COLOR
+		_rim_style.set_border_width_all(int(RIM_WIDTH))
+		_rim_style.set_corner_radius_all(BODY_CORNER)
+	return _rim_style
 
 
 func _cool_weight() -> float:

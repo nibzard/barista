@@ -9,12 +9,23 @@ const SUNRISE_SECONDS := 2.4
 # as one sheet of paper, ART_DIRECTION sections 3 and 14.
 const PAPER_LAYER := 8
 const FOG_BAND_Y := 60.0
+const PAPER_TOOTH_PATH := "res://assets/art/textures/paper_tooth.png"
+const RAIN_PUDDLE_SHADER_PATH := "res://shaders/rain_puddle.gdshader"
+const PUDDLE_SPACING := 420.0
+const PUDDLE_SIZE := Vector2(132.0, 56.0)
+const WIND_PERIOD := 5.2
+const WIND_INTENSITY := 0.65
 
 var _look: CityLook
 var _modulate: CanvasModulate
 var _weather: CPUParticles2D
 var _paper: ColorRect
 var _morning := false
+var _fog_banks: Array[Sprite2D] = []
+var _fog_base_x: Array[float] = []
+var _puddle_materials: Array[ShaderMaterial] = []
+var _puddle_count := 0
+var _wind_time := 0.0
 
 
 func setup(look: CityLook, world_size: Vector2) -> void:
@@ -37,9 +48,41 @@ func bring_morning(instant := false) -> void:
 	_morning = true
 	if instant or SUNRISE_SECONDS <= 0.0:
 		_modulate.color = _look.morning_light
+		_set_puddle_morning(1.0)
 		return
-	var sunrise := create_tween()
+	var sunrise := create_tween().set_parallel()
 	sunrise.tween_property(_modulate, "color", _look.morning_light, SUNRISE_SECONDS)
+	for mat: ShaderMaterial in _puddle_materials:
+		sunrise.tween_property(mat, "shader_parameter/morning", 1.0, SUNRISE_SECONDS)
+
+
+func _process(delta: float) -> void:
+	if _look == null:
+		return
+	_wind_time += delta
+	if not _fog_banks.is_empty():
+		for i: int in range(_fog_banks.size()):
+			var gust := WindGust.sample_at(
+				_wind_time,
+				Vector2(_fog_base_x[i], FOG_BAND_Y),
+				WIND_PERIOD,
+				WIND_INTENSITY,
+				Vector2(0.0012, 0.0),
+				i + 1
+			)
+			_fog_banks[i].position.x = _fog_base_x[i] + gust.x * 38.0
+	if _weather != null and _look.weather == CityLook.Weather.FALLING_LEAVES:
+		var gust := WindGust.response(_wind_time, WIND_PERIOD, WIND_INTENSITY)
+		_weather.gravity = Vector2(-28.0 * gust.x + 8.0 * gust.z, 4.0)
+
+
+func puddle_count() -> int:
+	return _puddle_count
+
+
+func _set_puddle_morning(value: float) -> void:
+	for mat: ShaderMaterial in _puddle_materials:
+		mat.set_shader_parameter("morning", value)
 
 
 func is_morning() -> bool:
@@ -62,6 +105,7 @@ func _build_weather(world_size: Vector2) -> void:
 			_weather.texture = _rain_streak()
 			_weather.scale_amount_min = 0.9
 			_weather.scale_amount_max = 1.2
+			_build_puddles(world_size)
 		CityLook.Weather.FALLING_LEAVES:
 			_weather = _particles(world_size, 22, Vector2(-30, 60), 12.5)
 			_weather.texture = _soft_dot(14)
@@ -74,12 +118,51 @@ func _build_weather(world_size: Vector2) -> void:
 				var fog := Sprite2D.new()
 				fog.name = "FogBank%d" % side
 				fog.texture = _soft_dot(256)
-				fog.position = Vector2(world_size.x * (0.25 + 0.5 * float(side)), FOG_BAND_Y)
+				var base_x := world_size.x * (0.25 + 0.5 * float(side))
+				fog.position = Vector2(base_x, FOG_BAND_Y)
 				fog.scale = Vector2(3.2, 1.1)
 				fog.modulate = _look.weather_color
 				add_child(fog)
+				_fog_banks.append(fog)
+				_fog_base_x.append(base_x)
 	if _weather != null:
 		add_child(_weather)
+
+
+func _build_puddles(world_size: Vector2) -> void:
+	if not ResourceLoader.exists(RAIN_PUDDLE_SHADER_PATH):
+		return
+	var shader := load(RAIN_PUDDLE_SHADER_PATH) as Shader
+	var palette := ArtPalette.world()
+	var container := Node2D.new()
+	container.name = "RainPuddles"
+	add_child(container)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var x := 210.0
+	var idx := 0
+	while x < world_size.x - 160.0:
+		var puddle := ColorRect.new()
+		puddle.name = "Puddle%d" % idx
+		puddle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var size := PUDDLE_SIZE * rng.randf_range(0.85, 1.2)
+		puddle.size = size
+		puddle.position = Vector2(
+			x - size.x * 0.5, world_size.y * rng.randf_range(0.81, 0.91) - size.y * 0.5
+		)
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("seed", float(idx + 1) * 3.7)
+		if palette != null:
+			mat.set_shader_parameter("water_color", Color(palette.rain, 0.48))
+			mat.set_shader_parameter("reflect_color", Color(palette.butter, 0.52))
+			mat.set_shader_parameter("chalk_color", Color(palette.cream, 0.42))
+		puddle.material = mat
+		container.add_child(puddle)
+		_puddle_materials.append(mat)
+		_puddle_count += 1
+		idx += 1
+		x += PUDDLE_SPACING + rng.randf_range(-50.0, 60.0)
 
 
 func _particles(
@@ -115,6 +198,9 @@ func _build_paper() -> void:
 	_paper.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/paper_grain.gdshader")
+	if ResourceLoader.exists(PAPER_TOOTH_PATH):
+		material.set_shader_parameter("paper_tex", load(PAPER_TOOTH_PATH))
+		material.set_shader_parameter("use_paper_tex", 1.0)
 	_paper.material = material
 	layer.add_child(_paper)
 

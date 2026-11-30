@@ -43,6 +43,7 @@ const NIGHTCAP_PART := "NightcapFigure"
 # sketch in a lavender wash, and the coffee colors the figure in, from the
 # hit outwards. The shader stays a path, loaded at use time (T102).
 const HAND_DRAWN_SHADER_PATH := "res://shaders/hand_drawn.gdshader"
+const PAPER_TOOTH_PATH := "res://assets/art/textures/paper_tooth.png"
 const WAKE_FILL_PART := "WakeFill"
 const WAKE_FILL_SECONDS := 0.9
 const WAKE_FILL_RADIUS := 120.0
@@ -148,9 +149,10 @@ static func _attach_cast_sprite(visual: Polygon2D, nightcap: Polygon2D, type: En
 	var sprite := Sprite2D.new()
 	sprite.name = "CastSprite"
 	sprite.texture = tex
+	sprite.use_parent_material = true
 	sprite.scale = Vector2(0.34, 0.34)
 	sprite.position = Vector2(0.0, -4.0)
-	sprite.modulate = Color(0.84, 0.82, 0.95, 1.0)
+	sprite.modulate = Color.WHITE
 	visual.add_child(sprite)
 
 
@@ -166,7 +168,7 @@ static func set_awake(visual: Polygon2D, awake: bool, hit_point: Vector2, instan
 		part.visible = awake if part_name.begins_with(AWAKE_ONLY_PREFIX) else not awake
 	var sprite := visual.get_node_or_null(^"CastSprite") as Sprite2D
 	if sprite != null:
-		sprite.modulate = Color(1.05, 1.02, 0.96, 1.0) if awake else Color(0.84, 0.82, 0.95, 1.0)
+		sprite.modulate = Color(1.04, 1.01, 0.97, 1.0) if awake else Color.WHITE
 	var fill := visual.get_node_or_null(NodePath(WAKE_FILL_PART)) as ColorFill
 	if fill == null:
 		return
@@ -190,6 +192,9 @@ static func _apply_hand_drawn_material(visual: Polygon2D) -> void:
 	material.shader = load(HAND_DRAWN_SHADER_PATH) as Shader
 	material.set_shader_parameter("graphite", ACTOR_GRAPHITE)
 	material.set_shader_parameter("sleep_tint_amount", ACTOR_SLEEP_TINT)
+	if ResourceLoader.exists(PAPER_TOOTH_PATH):
+		material.set_shader_parameter("paper_tex", load(PAPER_TOOTH_PATH))
+		material.set_shader_parameter("use_paper_tex", 1.0)
 	visual.material = material
 	var fill := ColorFill.new()
 	fill.name = WAKE_FILL_PART

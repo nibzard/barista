@@ -29,6 +29,9 @@ const PANEL_SIZE := Vector2(64.0, 26.0)
 const PANEL_OFFSET := Vector2(0.0, -BASE_HEIGHT - PANEL_SIZE.y * 0.5 - 6.0)
 const MUG_FACE_RADIUS := 8.0
 const CHALK_STRIKE_WIDTH := 3.0
+const BEACON_WAVES_SHADER_PATH := "res://shaders/beacon_waves.gdshader"
+const HALFTONE_SHADER_PATH := "res://shaders/halftone_print.gdshader"
+const BEACON_WAVE_BOX_SIZE := 120.0
 
 @export var balance: BroadcastTowerBalance
 
@@ -37,10 +40,14 @@ var phase: Phase = Phase.BROADCASTING
 var _silence_time := 0.0
 var _player_inside: Player = null
 var _palette: ArtPalette
+var _beacon_waves: ColorRect = null
+var _corporate_gloss: ColorRect = null
 
 
 func _ready() -> void:
 	_palette = ArtPalette.world()
+	_build_shader_overlays()
+	_sync_overlays()
 
 
 func _physics_process(delta: float) -> void:
@@ -115,11 +122,13 @@ func load_state(saved: int) -> void:
 			phase = Phase.BIRDSONG
 		_:
 			phase = Phase.BROADCASTING
+	_sync_overlays()
 	queue_redraw()
 
 
 func _set_phase(next: Phase) -> void:
 	phase = next
+	_sync_overlays()
 	queue_redraw()
 
 
@@ -139,12 +148,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif phase == Phase.FUSED and switch_off():
 		get_viewport().set_input_as_handled()
-
-
-func _process(_delta: float) -> void:
-	# Only the live broadcast animates: the waves pulse from the beacon.
-	if phase == Phase.BROADCASTING or phase == Phase.FUSED:
-		queue_redraw()
 
 
 func _draw() -> void:
@@ -221,25 +224,48 @@ func _draw_mast() -> void:
 func _draw_beacon() -> void:
 	var center := Vector2(0, -MAST_HEIGHT - BEACON_RADIUS)
 	var color := _beacon_color()
-	if phase == Phase.BROADCASTING or phase == Phase.FUSED:
-		# The sleep signal ripples out from the beacon in red rings.
-		var t := fmod(float(Time.get_ticks_msec()) * 0.001, 1.6) / 1.6
-		for ring: int in 3:
-			var p := fmod(t + float(ring) / 3.0, 1.0)
-			draw_arc(
-				center,
-				BEACON_RADIUS + 6.0 + 46.0 * p,
-				PI * 1.1,
-				PI * 1.9,
-				18,
-				Color(_palette.mug_red, 0.6 * (1.0 - p)),
-				2.5,
-				true
-			)
 	draw_circle(center, BEACON_RADIUS + 5.0, Color(color, 0.25))
 	draw_circle(center, BEACON_RADIUS, color)
 	draw_arc(center, BEACON_RADIUS, 0.0, TAU, 16, _palette.mug_black, 2.0, true)
 	draw_circle(center + Vector2(-3.0, -3.0), 2.5, Color(1.0, 1.0, 1.0, 0.6))
+
+
+func _build_shader_overlays() -> void:
+	var center := Vector2(0.0, -MAST_HEIGHT - BEACON_RADIUS)
+	if ResourceLoader.exists(BEACON_WAVES_SHADER_PATH):
+		var waves := ColorRect.new()
+		waves.name = "BeaconWaves"
+		waves.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		waves.size = Vector2(BEACON_WAVE_BOX_SIZE, BEACON_WAVE_BOX_SIZE)
+		waves.position = center - waves.size * 0.5
+		var wave_mat := ShaderMaterial.new()
+		wave_mat.shader = load(BEACON_WAVES_SHADER_PATH) as Shader
+		if _palette != null:
+			wave_mat.set_shader_parameter("wave_color", _palette.mug_red)
+		waves.material = wave_mat
+		add_child(waves)
+		_beacon_waves = waves
+	if ResourceLoader.exists(HALFTONE_SHADER_PATH):
+		var gloss := ColorRect.new()
+		gloss.name = "CorporateGloss"
+		gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gloss.size = PANEL_SIZE
+		gloss.position = PANEL_OFFSET - PANEL_SIZE * 0.5
+		var gloss_mat := ShaderMaterial.new()
+		gloss_mat.shader = load(HALFTONE_SHADER_PATH) as Shader
+		gloss_mat.set_shader_parameter("halftone_strength", 0.22)
+		gloss_mat.set_shader_parameter("gloss_strength", 0.14)
+		gloss.material = gloss_mat
+		add_child(gloss)
+		_corporate_gloss = gloss
+
+
+func _sync_overlays() -> void:
+	var broadcasting := phase == Phase.BROADCASTING or phase == Phase.FUSED
+	if _beacon_waves != null:
+		_beacon_waves.visible = broadcasting
+	if _corporate_gloss != null:
+		_corporate_gloss.visible = broadcasting
 
 
 func _draw_logo_panel() -> void:

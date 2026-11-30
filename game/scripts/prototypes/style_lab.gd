@@ -361,6 +361,18 @@ func _build_billboard() -> void:
 	_label(board, "JOIN THE", Vector2(980, 40), Vector2(170, 36), 28, Color.WHITE)
 	_label(board, "GRIND", Vector2(980, 74), Vector2(170, 44), 38, palette.mug_black)
 	_label(board, "MUG ROASTERS CO.", Vector2(980, 118), Vector2(170, 20), 11, Color.WHITE)
+	if ResourceLoader.exists("res://shaders/halftone_print.gdshader"):
+		var gloss := ColorRect.new()
+		gloss.name = "BillboardGloss"
+		gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gloss.position = Vector2(852, 20)
+		gloss.size = Vector2(306, 128)
+		var gloss_mat := ShaderMaterial.new()
+		gloss_mat.shader = load("res://shaders/halftone_print.gdshader") as Shader
+		gloss_mat.set_shader_parameter("halftone_strength", 0.26)
+		gloss_mat.set_shader_parameter("gloss_strength", 0.18)
+		gloss.material = gloss_mat
+		board.add_child(gloss)
 
 
 func _build_cafe_glow() -> void:
@@ -449,6 +461,11 @@ func _build_paper() -> void:
 	paper.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var paper_material := ShaderMaterial.new()
 	paper_material.shader = PAPER_GRAIN
+	if ResourceLoader.exists("res://assets/art/textures/paper_tooth.png"):
+		paper_material.set_shader_parameter(
+			"paper_tex", load("res://assets/art/textures/paper_tooth.png")
+		)
+		paper_material.set_shader_parameter("use_paper_tex", 1.0)
 	paper.material = paper_material
 	paper_layer.add_child(paper)
 

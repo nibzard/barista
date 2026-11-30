@@ -10,6 +10,8 @@ const HAND_COLOR := Color("#E9C3A0")
 const HAND_RADIUS := 5.5
 const CUP_COLOR := Color("#F3E6C8")
 const CUP_BAND_COLOR := Color("#F2C866")
+const HAND_DRAWN_SHADER_PATH := "res://shaders/hand_drawn.gdshader"
+const PAPER_TOOTH_PATH := "res://assets/art/textures/paper_tooth.png"
 
 
 # The body shapes of section 5. The male silhouette keeps the wide shoulders
@@ -124,6 +126,16 @@ static func _attach_hero_sprite(body: Polygon2D) -> void:
 	sprite.texture = tex
 	sprite.scale = Vector2(0.34, 0.34)
 	sprite.position = Vector2(0.0, -4.0)
+	if ResourceLoader.exists(HAND_DRAWN_SHADER_PATH):
+		var material := ShaderMaterial.new()
+		material.shader = load(HAND_DRAWN_SHADER_PATH) as Shader
+		material.set_shader_parameter("fill", 1.0)
+		material.set_shader_parameter("boil_strength", 0.7)
+		material.set_shader_parameter("grain_strength", 0.1)
+		if ResourceLoader.exists(PAPER_TOOTH_PATH):
+			material.set_shader_parameter("paper_tex", load(PAPER_TOOTH_PATH))
+			material.set_shader_parameter("use_paper_tex", 1.0)
+		sprite.material = material
 	body.add_child(sprite)
 
 

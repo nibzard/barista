@@ -28,6 +28,7 @@ const GAUGE_HEIGHT := 256.0
 const MARKER_HEIGHT := 4.0
 const ARC_POINTS := 64
 const CENTER_DEAD_RADIUS := 8.0
+const BREW_BED_SHADER_PATH := "res://shaders/brew_bed.gdshader"
 
 @export var balance: PourBalance
 @export var method: BrewingMethod
@@ -43,12 +44,14 @@ var _pointer_down := false
 var _active_touch := -1
 var _pointer_angle := 0.0
 var _angle_travel := 0.0
+var _bed_material: ShaderMaterial = null
 
 @onready var method_label: Label = $MethodLabel
 @onready var result_label: Label = $ResultLabel
 
 
 func _ready() -> void:
+	_build_bed_overlay()
 	begin(method)
 
 
@@ -58,6 +61,7 @@ func _process(delta: float) -> void:
 	if _pointer_down:
 		_update_pour_rate(delta)
 	model.tick(delta, pour_rate)
+	_sync_bed_overlay()
 	if not model.is_running():
 		_announce(model.result)
 	else:
@@ -77,6 +81,7 @@ func begin(p_method: BrewingMethod) -> void:
 	method_label.text = "POUR: %s" % p_method.display_name.to_upper()
 	result_label.text = ""
 	result_label.visible = false
+	_sync_bed_overlay()
 	queue_redraw()
 
 
@@ -240,3 +245,30 @@ func _marker_rect() -> Rect2:
 func _gauge_y_for(rate: float) -> float:
 	# Rate 0.0 sits at the bottom of the gauge and 1.0 at the top.
 	return GAUGE_TOP + GAUGE_HEIGHT * (1.0 - clampf(rate, 0.0, 1.0))
+
+
+func _build_bed_overlay() -> void:
+	if not ResourceLoader.exists(BREW_BED_SHADER_PATH):
+		return
+	var overlay := ColorRect.new()
+	overlay.name = "BrewBedOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var diameter := (BED_RADIUS - 2.0) * 2.0
+	overlay.size = Vector2(diameter, diameter)
+	overlay.position = RING_CENTER - overlay.size * 0.5
+	var mat := ShaderMaterial.new()
+	mat.shader = load(BREW_BED_SHADER_PATH) as Shader
+	overlay.material = mat
+	add_child(overlay)
+	_bed_material = mat
+
+
+func _sync_bed_overlay() -> void:
+	if _bed_material == null or model == null:
+		return
+	_bed_material.set_shader_parameter("fill", clampf(model.fill, 0.0, 1.0))
+	var excess_norm := 0.0
+	if balance != null and balance.flood_excess > 0.0:
+		excess_norm = clampf(model.excess / balance.flood_excess, 0.0, 1.0)
+	_bed_material.set_shader_parameter("excess", excess_norm)
+	_bed_material.set_shader_parameter("pour_rate", clampf(pour_rate, 0.0, 1.0))

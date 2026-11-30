@@ -7,6 +7,9 @@ extends Area2D
 # its shape first touches a wall, so its center can already sit inside that
 # wall. Pulled back, the burst still reaches the space in front of the wall.
 const SPLASH_ORIGIN_MARGIN := 12.0
+const TRAIL_SHADER_PATH := "res://shaders/dry_brush_trail.gdshader"
+const TRAIL_MAX_POINTS := 8
+const TRAIL_WIDTH := 8.0
 
 @export var balance: CoffeeCupBalance
 @export var brewing_balance: BrewingBalance
@@ -18,6 +21,7 @@ var landing := Vector2.INF
 var _start := Vector2.ZERO
 var _flight_time_left := 0.0
 var _splash_pending := false
+var _trail: Line2D = null
 
 @onready var visual: Polygon2D = $Visual
 
@@ -25,6 +29,7 @@ var _splash_pending := false
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	visual.rotation = direction.angle()
+	_build_trail()
 
 
 func launch(landing_position: Vector2) -> void:
@@ -50,6 +55,37 @@ func _physics_process(delta: float) -> void:
 	var progress := 1.0 - _flight_time_left / balance.flight_time_seconds
 	global_position = _start.lerp(landing, progress)
 	visual.position = Vector2(0.0, -arc_height(progress, balance.arc_peak_height))
+	_record_trail_point()
+
+
+func _build_trail() -> void:
+	var trail := Line2D.new()
+	trail.name = "CupTrail"
+	trail.top_level = true
+	trail.width = TRAIL_WIDTH
+	trail.texture_mode = Line2D.LINE_TEXTURE_STRETCH
+	trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.231, 0.141, 0.094, 0.0))
+	gradient.set_color(1, Color(0.949, 0.784, 0.4, 0.78))
+	trail.gradient = gradient
+	if ResourceLoader.exists(TRAIL_SHADER_PATH):
+		var mat := ShaderMaterial.new()
+		mat.shader = load(TRAIL_SHADER_PATH) as Shader
+		trail.material = mat
+	add_child(trail)
+	_trail = trail
+	_record_trail_point()
+
+
+func _record_trail_point() -> void:
+	if _trail == null:
+		return
+	var pos := visual.global_position if visual != null else global_position
+	_trail.add_point(pos)
+	while _trail.get_point_count() > TRAIL_MAX_POINTS:
+		_trail.remove_point(0)
 
 
 static func arc_height(progress: float, peak: float) -> float:

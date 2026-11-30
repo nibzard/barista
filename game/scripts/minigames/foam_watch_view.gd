@@ -35,6 +35,8 @@ const HEAT_TEXT := "STEP 1: THE POT HEATS UP"
 const RISE_TEXT := "STEP 2: LET THE FOAM RISE"
 const RUSH_TEXT := "THE FOAM RUSHES!"
 const RIM_TEXT := "LIFT NOW!"
+const FOAM_BOIL_SHADER_PATH := "res://shaders/foam_boil.gdshader"
+const CHALK_FLAME_SHADER_PATH := "res://shaders/chalk_flame.gdshader"
 
 @export var balance: FoamWatchBalance
 @export var method: BrewingMethod
@@ -43,6 +45,10 @@ var model: FoamWatch = null
 
 var _announced := false
 var _prompt_text := ""
+var _foam_overlay: ColorRect = null
+var _foam_material: ShaderMaterial = null
+var _flame_overlay: ColorRect = null
+var _flame_material: ShaderMaterial = null
 
 @onready var method_label: Label = $MethodLabel
 @onready var step_label: Label = $StepLabel
@@ -50,6 +56,7 @@ var _prompt_text := ""
 
 
 func _ready() -> void:
+	_build_shader_overlays()
 	begin(method)
 
 
@@ -58,6 +65,7 @@ func _process(delta: float) -> void:
 		return
 	model.tick(delta)
 	_update_step_label()
+	_sync_shader_overlays()
 	if not model.is_running():
 		_announce(model.result)
 	else:
@@ -74,6 +82,7 @@ func begin(p_method: BrewingMethod) -> void:
 	result_label.text = ""
 	result_label.visible = false
 	_update_step_label()
+	_sync_shader_overlays()
 	queue_redraw()
 
 
@@ -240,3 +249,52 @@ func _grace_color() -> Color:
 
 func _rush_tick_color() -> Color:
 	return MARKER_COLOR if model.is_rushing() else CHALK_COLOR
+
+
+func _build_shader_overlays() -> void:
+	if ResourceLoader.exists(FOAM_BOIL_SHADER_PATH):
+		var foam_rect := ColorRect.new()
+		foam_rect.name = "FoamOverlay"
+		foam_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat := ShaderMaterial.new()
+		mat.shader = load(FOAM_BOIL_SHADER_PATH) as Shader
+		foam_rect.material = mat
+		foam_rect.visible = false
+		add_child(foam_rect)
+		_foam_overlay = foam_rect
+		_foam_material = mat
+	if ResourceLoader.exists(CHALK_FLAME_SHADER_PATH):
+		var flame_rect := ColorRect.new()
+		flame_rect.name = "FlameOverlay"
+		flame_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fmat := ShaderMaterial.new()
+		fmat.shader = load(CHALK_FLAME_SHADER_PATH) as Shader
+		flame_rect.material = fmat
+		flame_rect.visible = false
+		add_child(flame_rect)
+		_flame_overlay = flame_rect
+		_flame_material = fmat
+
+
+func _sync_shader_overlays() -> void:
+	if model == null:
+		return
+	if _foam_overlay != null and _foam_material != null:
+		var active := model.foam > 0.005
+		_foam_overlay.visible = active
+		if active:
+			var rect := _foam_rect()
+			_foam_overlay.position = rect.position
+			_foam_overlay.size = rect.size
+			_foam_material.set_shader_parameter("foam", clampf(model.foam, 0.0, 1.0))
+			_foam_material.set_shader_parameter("at_rim", 1.0 if model.is_at_rim() else 0.0)
+	if _flame_overlay != null and _flame_material != null:
+		var hot := model.heat > 0.01
+		_flame_overlay.visible = hot
+		if hot:
+			var height := FLAME_MAX_HEIGHT * model.heat
+			var width := FLAME_WIDTH * (0.4 + 0.6 * model.heat)
+			var center_x := POT_LEFT + POT_WIDTH * 0.5
+			_flame_overlay.position = Vector2(center_x - width * 0.5, FLAME_BASE_Y - height)
+			_flame_overlay.size = Vector2(width, height)
+			_flame_material.set_shader_parameter("heat", clampf(model.heat, 0.0, 1.0))

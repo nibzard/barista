@@ -12,26 +12,30 @@ const CREMA := Color("#C98E52")
 const CERAMIC := Color("#F3E6C8")
 const PAPER := Color("#FBF3E2")
 const STEAM := Color(0.96, 0.94, 0.9, 0.7)
+const COFFEE_RING_PATH := "res://assets/art/textures/coffee_ring.png"
+
+static var _frame_style: StyleBoxFlat = null
+static var _board_style: StyleBoxFlat = null
+static var _track_style: StyleBoxFlat = null
+static var _ring_tex: Texture2D = null
+static var _ring_checked := false
 
 
 static func paint_board(canvas: CanvasItem, board_size: Vector2) -> void:
 	# A wood-framed cafe chalkboard with soft chalk smudges, ART_DIRECTION
 	# section 11, instead of a flat dark rectangle.
 	var outer := Rect2(Vector2.ZERO, board_size)
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = ChalkTheme.WOOD_COLOR
-	frame.set_corner_radius_all(CORNER)
-	frame.shadow_color = ChalkTheme.SHADOW_COLOR
-	frame.shadow_size = 8
-	frame.shadow_offset = Vector2(0.0, 6.0)
-	frame.anti_aliasing = true
-	canvas.draw_style_box(frame, outer)
-	var board := StyleBoxFlat.new()
-	board.bg_color = ChalkTheme.BOARD_COLOR
-	board.set_corner_radius_all(CORNER - 6)
-	board.anti_aliasing = true
+	canvas.draw_style_box(_get_frame_style(), outer)
 	var inner := outer.grow(-FRAME_WIDTH)
-	canvas.draw_style_box(board, inner)
+	canvas.draw_style_box(_get_board_style(), inner)
+	var ring := _get_ring_texture()
+	if ring != null:
+		canvas.draw_texture_rect(
+			ring,
+			Rect2(Vector2(board_size.x - 66.0, 20.0), Vector2(46.0, 46.0)),
+			false,
+			Color(1.0, 1.0, 1.0, 0.16)
+		)
 	# The light top edge of the frame and the chalk ledge at the bottom.
 	canvas.draw_line(
 		Vector2(CORNER, 3.0), Vector2(board_size.x - CORNER, 3.0), Color(1.0, 0.9, 0.7, 0.25), 2.0
@@ -50,13 +54,48 @@ static func paint_board(canvas: CanvasItem, board_size: Vector2) -> void:
 
 static func paint_track(canvas: CanvasItem, rect: Rect2) -> void:
 	# A rounded, inset gauge track with a chalk rim.
-	var box := StyleBoxFlat.new()
-	box.bg_color = ChalkTheme.BOARD_DEEP_COLOR.darkened(0.3)
+	var box := _get_track_style()
 	box.set_corner_radius_all(int(minf(minf(rect.size.x, rect.size.y) * 0.5, 10.0)))
-	box.border_color = Color(ChalkTheme.CHALK_COLOR, 0.7)
-	box.set_border_width_all(2)
-	box.anti_aliasing = true
 	canvas.draw_style_box(box, rect.grow(3.0))
+
+
+static func _get_frame_style() -> StyleBoxFlat:
+	if _frame_style == null:
+		_frame_style = StyleBoxFlat.new()
+		_frame_style.bg_color = ChalkTheme.WOOD_COLOR
+		_frame_style.set_corner_radius_all(CORNER)
+		_frame_style.shadow_color = ChalkTheme.SHADOW_COLOR
+		_frame_style.shadow_size = 8
+		_frame_style.shadow_offset = Vector2(0.0, 6.0)
+		_frame_style.anti_aliasing = true
+	return _frame_style
+
+
+static func _get_board_style() -> StyleBoxFlat:
+	if _board_style == null:
+		_board_style = StyleBoxFlat.new()
+		_board_style.bg_color = ChalkTheme.BOARD_COLOR
+		_board_style.set_corner_radius_all(CORNER - 6)
+		_board_style.anti_aliasing = true
+	return _board_style
+
+
+static func _get_track_style() -> StyleBoxFlat:
+	if _track_style == null:
+		_track_style = StyleBoxFlat.new()
+		_track_style.bg_color = ChalkTheme.BOARD_DEEP_COLOR.darkened(0.3)
+		_track_style.border_color = Color(ChalkTheme.CHALK_COLOR, 0.7)
+		_track_style.set_border_width_all(2)
+		_track_style.anti_aliasing = true
+	return _track_style
+
+
+static func _get_ring_texture() -> Texture2D:
+	if not _ring_checked:
+		_ring_checked = true
+		if ResourceLoader.exists(COFFEE_RING_PATH):
+			_ring_tex = load(COFFEE_RING_PATH) as Texture2D
+	return _ring_tex
 
 
 static func paint_zone(canvas: CanvasItem, rect: Rect2, color: Color) -> void:
